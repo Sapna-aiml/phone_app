@@ -112,7 +112,7 @@ and save it as `models/face_landmarker.task` in this folder. The app then uses i
 * Head down sensitivity: default 0.08 (lower = triggers sooner)
 * Head turn sensitivity: default 0.14 (lower = triggers sooner)
 
-## Limitations (say these in the PPT)
+## Limitations
 
 * The app must stay open with the screen on. If the screen locks or the app goes to the background,
   the browser stops the camera, so monitoring stops. (The app asks the phone to keep the screen awake.)
