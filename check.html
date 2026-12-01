@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Driver Alert - file check</title>
+<style>
+  body { font-family: system-ui, Arial, sans-serif; background: #0F172A; color: #F1F5F9; margin: 0; padding: 16px; font-size: 16px; line-height: 1.4; }
+  h1 { font-size: 20px; margin: 0 0 12px; }
+  #summary { padding: 14px; border-radius: 12px; font-weight: 700; font-size: 18px; background: #334155; margin-bottom: 14px; }
+  #summary.ok { background: #4ADE80; color: #0B1220; }
+  #summary.bad { background: #F87171; color: #0B1220; }
+  ul { list-style: none; padding: 0; margin: 0 0 16px; }
+  li { padding: 8px 10px; margin-bottom: 6px; border-radius: 8px; background: #1E293B; word-break: break-all; }
+  li.ok::before { content: "OK  "; color: #4ADE80; font-weight: 700; }
+  li.bad::before { content: "MISSING  "; color: #F87171; font-weight: 700; }
+  li.err::before { content: "ERROR  "; color: #FBBF24; font-weight: 700; }
+  small { color: #A5B4C8; display: block; }
+  a { color: #60A5FA; }
+</style>
+</head>
+<body>
+<h1>Driver Alert: file check</h1>
+<div id="summary">Checking...</div>
+<h2 style="font-size:17px">Files</h2>
+<ul id="files"></ul>
+<h2 style="font-size:17px">Scripts</h2>
+<ul id="mods"></ul>
+<h2 style="font-size:17px">This phone</h2>
+<ul id="env"></ul>
+<p><a href="./">Open the app</a></p>
+
+<script>
+var FILES = [
+  'index.html', 'style.css', 'manifest.webmanifest', 'sw.js',
+  'icons/icon-192.png', 'icons/icon-512.png',
+  'js/app.js', 'js/detector.js', 'js/alerts.js', 'js/store.js', 'js/notify.js', 'js/synthetic.js',
+  'vendor/vision_bundle.mjs', 'vendor/wasm/vision_wasm_internal.js', 'vendor/wasm/vision_wasm_internal.wasm'
+];
+var MODS = ['js/detector.js', 'js/synthetic.js', 'js/store.js', 'js/notify.js', 'js/alerts.js'];
+var missing = [], broken = [];
+
+function add(listId, cls, text, note) {
+  var li = document.createElement('li');
+  li.className = cls;
+  li.textContent = text;
+  if (note) { var s = document.createElement('small'); s.textContent = note; li.appendChild(s); }
+  document.getElementById(listId).appendChild(li);
+}
+
+async function run() {
+  var base = new URL('./', location.href);
+  for (var i = 0; i < FILES.length; i++) {
+    var f = FILES[i];
+    try {
+      var r = await fetch(new URL(f, base).href + '?t=' + Date.now(), { cache: 'no-store' });
+      if (r.ok) add('files', 'ok', f);
+      else { add('files', 'bad', f, 'HTTP ' + r.status + ' (file not found on the server)'); missing.push(f); }
+    } catch (e) {
+      add('files', 'err', f, String(e)); missing.push(f);
+    }
+  }
+  for (var j = 0; j < MODS.length; j++) {
+    try {
+      await import(new URL(MODS[j], base).href + '?t=' + Date.now());
+      add('mods', 'ok', MODS[j] + ' loads');
+    } catch (e) {
+      add('mods', 'err', MODS[j], String(e && e.message ? e.message : e)); broken.push(MODS[j]);
+    }
+  }
+  add('env', location.protocol === 'https:' || location.hostname === 'localhost' ? 'ok' : 'bad',
+      'Secure page (https): ' + location.protocol);
+  add('env', navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? 'ok' : 'bad', 'Camera API available');
+  add('env', 'ok', navigator.userAgent);
+
+  var s = document.getElementById('summary');
+  if (!missing.length && !broken.length) {
+    s.className = 'ok';
+    s.textContent = 'ALL FILES OK. If buttons still do not work, close this tab, clear Chrome cache and reopen the app.';
+  } else {
+    s.className = 'bad';
+    s.textContent = (missing.length ? 'MISSING: ' + missing.join(', ') + '. ' : '') +
+      (broken.length ? 'BROKEN: ' + broken.join(', ') : '');
+  }
+}
+run();
+</script>
+</body>
+</html>
